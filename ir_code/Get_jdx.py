@@ -13,6 +13,15 @@ from bs4 import BeautifulSoup
 
 from databasis import DB_PATH, save_spectra_to_db
 from Fourier import create_fft, resample_uniform_grid
+from ir_storage import (
+    CSV_FOLDER,
+    FFT_FOLDER,
+    FFT_IMAGE_FOLDER,
+    IR_IMAGE_FOLDER,
+    JDX_FOLDER,
+    OUTPUT_FOLDER,
+    save_fft_image,
+)
 
 
 # ============================================================
@@ -41,12 +50,10 @@ HEADERS = {
 # APPLICATION FOLDERS
 # ============================================================
 
-APPLICATION_FOLDER = Path.home() / "project"
-
-SPECTRA_FOLDER = APPLICATION_FOLDER / "spectra"
-CSV_FOLDER = APPLICATION_FOLDER / "csv"
-FFT_FOLDER = APPLICATION_FOLDER / "fft"
-PLOTS_FOLDER = APPLICATION_FOLDER / "plots"
+# The folders are defined in ir_storage.py.
+APPLICATION_FOLDER = OUTPUT_FOLDER
+SPECTRA_FOLDER = JDX_FOLDER
+PLOTS_FOLDER = IR_IMAGE_FOLDER
 
 # Same database that Fourier.py and Multiple_Compounds.py use.
 DATABASE_PATH = DB_PATH
@@ -68,6 +75,7 @@ def create_application_folders():
         CSV_FOLDER,
         FFT_FOLDER,
         PLOTS_FOLDER,
+        FFT_IMAGE_FOLDER,
     ]
 
     for folder in folders:
@@ -1744,6 +1752,67 @@ def save_ir_csv(
 
 
 # ============================================================
+# SAVE FFT CSV AND FFT IMAGE
+# ============================================================
+
+def save_fft_files(
+    compound_name,
+    df
+):
+
+    safe_name = make_safe_filename(
+        compound_name
+    )
+
+    fft_path = None
+    image_path = None
+
+    try:
+
+        _, uniform_y = resample_uniform_grid(
+            df
+        )
+
+        fft_df = create_fft(
+            uniform_y
+        )
+
+        path = (
+            FFT_FOLDER
+            / f"{safe_name}_fft.csv"
+        )
+
+        fft_df.to_csv(
+            path,
+            index=False
+        )
+
+        fft_path = path
+
+        print()
+        print("✅ FFT CSV saved:")
+        print(fft_path)
+
+        image_path = save_fft_image(
+            compound_name,
+            safe_name,
+            fft_df
+        )
+
+        print()
+        print("✅ FFT image saved:")
+        print(image_path)
+
+    except Exception as error:
+
+        print()
+        print("⚠️ Could not save the FFT files.")
+        print(f"Error: {error}")
+
+    return fft_path, image_path
+
+
+# ============================================================
 # SAVE DATABASE
 # ============================================================
 
@@ -1816,7 +1885,7 @@ def plot_spectrum(
 
     plot_path = (
         PLOTS_FOLDER
-        / f"{safe_name}.png"
+        / f"{safe_name}_ir.png"
     )
 
     x = df[
@@ -2090,6 +2159,15 @@ def process_compound(
     )
 
     # ========================================================
+    # SAVE FFT CSV AND FFT IMAGE
+    # ========================================================
+
+    fft_path, fft_image_path = save_fft_files(
+        compound_name,
+        df
+    )
+
+    # ========================================================
     # DATABASE
     # ========================================================
 
@@ -2124,6 +2202,18 @@ def process_compound(
         "csv_file": (
             str(csv_path)
             if csv_path
+            else None
+        ),
+
+        "fft_file": (
+            str(fft_path)
+            if fft_path
+            else None
+        ),
+
+        "fft_image_file": (
+            str(fft_image_path)
+            if fft_image_path
             else None
         ),
 
@@ -2308,8 +2398,18 @@ def process_multiple_compounds():
         )
 
         print(
-            f"    Plot: "
+            f"    FFT CSV: "
+            f"{result['fft_file']}"
+        )
+
+        print(
+            f"    IR image: "
             f"{result['plot_file']}"
+        )
+
+        print(
+            f"    FFT image: "
+            f"{result['fft_image_file']}"
         )
 
         print(
@@ -2326,6 +2426,10 @@ def process_multiple_compounds():
 
     print(
         f"Failed:     {failed}"
+    )
+
+    print(
+        f"Files:      {OUTPUT_FOLDER}"
     )
 
     print(

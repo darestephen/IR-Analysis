@@ -142,6 +142,37 @@ def save_spectra_to_db(
         cursor = conn.cursor()
 
         # ----------------------------------------------------
+        # Skip exact duplicates
+        #
+        # Importing the same spectrum again keeps the old record.
+        # ----------------------------------------------------
+
+        existing = cursor.execute(
+            """
+            SELECT id
+            FROM compound_spectra
+            WHERE LOWER(compound_name) = LOWER(?)
+              AND ir_data = ?
+            """,
+            (
+                compound_name,
+                ir_csv
+            )
+        ).fetchone()
+
+        if existing is not None:
+
+            conn.close()
+
+            print()
+            print(
+                f"ℹ️ {compound_name} is already in the database "
+                f"(ID {existing[0]}). No duplicate was added."
+            )
+
+            return existing[0]
+
+        # ----------------------------------------------------
         # Insert
         #
         # DO NOT replace existing records.
