@@ -81,6 +81,65 @@ def choose_folder():
     return Path(folder) if folder else None
 
 
+def import_jdx_file(path, name=None):
+    """
+    Save one .jdx file to the database and to the output folders.
+
+    Returns the compound name, database ID and number of points.
+    Raises an exception when the file cannot be used.
+    """
+
+    path = Path(path)
+    name = (name or path.stem).strip()
+    safe_name = Fourier.create_safe_filename(name)
+
+    ir_storage.create_output_folders()
+
+    ir_df = read_jcamp(path)
+
+    if len(ir_df) < 10:
+        raise ValueError("fewer than 10 usable points")
+
+    if np.ptp(ir_df[ir_storage.IR_Y].to_numpy(dtype=float)) < 1e-6:
+        raise ValueError("the spectrum is a flat line")
+
+    fft_df = fft_from_spectrum(ir_df)
+
+    with contextlib.redirect_stdout(io.StringIO()) as report:
+        record_id = save_spectra_to_db(DB_PATH, name, ir_df, fft_df)
+
+    if record_id is None:
+        raise RuntimeError(report.getvalue().strip())
+
+    # A different spectrum with the same name gets its own files
+    # (Ethanol, Ethanol_2, ...) instead of overwriting the first.
+    content = path.read_bytes()
+    base_name = safe_name
+    copy_number = 2
+    target = ir_storage.JDX_FOLDER / f"{safe_name}.jdx"
+
+    while target.exists() and target.read_bytes() != content:
+        safe_name = f"{base_name}_{copy_number}"
+        target = ir_storage.JDX_FOLDER / f"{safe_name}.jdx"
+        copy_number += 1
+
+    if not target.exists():
+        target.write_bytes(content)
+
+    ir_df.to_csv(
+        ir_storage.CSV_FOLDER / f"{safe_name}_ir.csv",
+        index=False
+    )
+    fft_df.to_csv(
+        ir_storage.FFT_FOLDER / f"{safe_name}_fft.csv",
+        index=False
+    )
+    ir_storage.save_ir_image(name, safe_name, ir_df)
+    ir_storage.save_fft_image(name, safe_name, fft_df)
+
+    return {"name": name, "id": record_id, "points": len(ir_df)}
+
+
 def import_jdx_folder(folder=None):
     """Save every .jdx file in a folder to the database and to Downloads."""
 
@@ -110,52 +169,9 @@ def import_jdx_folder(folder=None):
     for number, path in enumerate(files, start=1):
 
         name = path.stem
-        safe_name = Fourier.create_safe_filename(name)
 
         try:
-            ir_df = read_jcamp(path)
-
-            if len(ir_df) < 10:
-                raise ValueError("fewer than 10 usable points")
-
-            if np.ptp(ir_df[ir_storage.IR_Y].to_numpy(dtype=float)) < 1e-6:
-                raise ValueError("the spectrum is a flat line")
-
-            fft_df = fft_from_spectrum(ir_df)
-
-            with contextlib.redirect_stdout(io.StringIO()) as report:
-                record_id = save_spectra_to_db(
-                    DB_PATH, name, ir_df, fft_df
-                )
-
-            if record_id is None:
-                raise RuntimeError(report.getvalue().strip())
-
-            # A different spectrum with the same name gets its own files
-            # (Ethanol, Ethanol_2, ...) instead of overwriting the first.
-            content = path.read_bytes()
-            base_name = safe_name
-            copy_number = 2
-            target = ir_storage.JDX_FOLDER / f"{safe_name}.jdx"
-
-            while target.exists() and target.read_bytes() != content:
-                safe_name = f"{base_name}_{copy_number}"
-                target = ir_storage.JDX_FOLDER / f"{safe_name}.jdx"
-                copy_number += 1
-
-            if not target.exists():
-                target.write_bytes(content)
-
-            ir_df.to_csv(
-                ir_storage.CSV_FOLDER / f"{safe_name}_ir.csv",
-                index=False
-            )
-            fft_df.to_csv(
-                ir_storage.FFT_FOLDER / f"{safe_name}_fft.csv",
-                index=False
-            )
-            ir_storage.save_ir_image(name, safe_name, ir_df)
-            ir_storage.save_fft_image(name, safe_name, fft_df)
+            import_jdx_file(path)
 
             imported.append(name)
             print(f"  ✅ {number}/{len(files)} {name}")

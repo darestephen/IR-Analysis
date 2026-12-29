@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IR Analysis</title>
+<meta name="theme-color" content="#123c33">
+<link rel="icon" href="/static/icon.svg">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="panel">
+  <a class="brand" href="#identify">IR Analysis</a>
+  <nav aria-label="Main">
+    <a href="#identify">Identify</a>
+    <a href="#add">Add spectra</a>
+    <a href="#library">Library <span id="count"></span></a>
+    <a href="#calculator">Calculator</a>
+    <a href="#files">Files</a>
+  </nav>
+</header>
+
+<main id="main" tabindex="-1">
+
+<section id="view-identify" hidden>
+  <h1 class="sr">Identify a spectrum</h1>
+  <div id="verdict" class="wrap verdict" hidden aria-live="polite"></div>
+  <div class="paper" id="identify-paper">
+    <div class="chart" id="identify-chart"></div>
+    <div class="drop" id="drop">
+      <h2>Drop an IR spectrum here</h2>
+      <p id="drop-note"></p>
+      <button class="primary" id="choose">Choose a file</button>
+      <input type="file" id="identify-file" accept=".csv,.jdx,.dx,.jcamp" hidden>
+    </div>
+    <div class="busy" id="identify-busy" role="status" hidden>Comparing with your library</div>
+  </div>
+  <div class="wrap">
+    <p class="error" id="identify-error" role="alert" hidden></p>
+    <details id="options">
+      <summary>Options</summary>
+      <div class="fields">
+        <label>Most compounds to look for in a mixture
+          <input type="number" id="opt-max" min="1" max="10" step="1"></label>
+        <label>Lowest similarity to accept (%)
+          <input type="number" id="opt-min" min="0" max="100" step="1"></label>
+        <label>FFT file, if you have your own
+          <input type="file" id="opt-fft" accept=".csv"></label>
+      </div>
+      <fieldset>
+        <legend>Compare with</legend>
+        <label class="inline"><input type="radio" name="scope" value="all" checked> The whole library</label>
+        <label class="inline"><input type="radio" name="scope" value="some"> Only the compounds I tick</label>
+        <div id="opt-compounds" class="ticks" hidden></div>
+      </fieldset>
+      <p class="hint">Options apply the next time you identify a spectrum.</p>
+    </details>
+    <div id="results" hidden></div>
+  </div>
+</section>
+
+<section id="view-add" class="wrap" hidden>
+  <h1>Add spectra</h1>
+  <div class="split">
+    <form id="download-form">
+      <h2>Download from NIST</h2>
+      <label for="names">Compound names, separated by commas</label>
+      <input type="text" id="names" autocomplete="off" placeholder="ethyl butanoate, toluene" required>
+      <button class="primary">Download</button>
+      <p class="hint">Each spectrum is saved to your library and your files.</p>
+    </form>
+    <div>
+      <h2>Import .jdx files</h2>
+      <div class="dropbox" id="import-drop">
+        <p>Drop one or more .jdx files here</p>
+        <div class="row">
+          <button id="import-choose">Choose files</button>
+          <button id="import-folder">Choose a folder</button>
+        </div>
+        <input type="file" id="import-files" accept=".jdx,.dx,.jcamp" multiple hidden>
+        <input type="file" id="import-dir" webkitdirectory hidden>
+      </div>
+      <p class="hint">The file name becomes the compound name. A single file lets you type your own.</p>
+      <form id="name-form" class="row" hidden>
+        <label>Compound name <input type="text" id="import-name" required></label>
+        <button class="primary">Import</button>
+        <button type="button" id="name-cancel">Cancel</button>
+      </form>
+    </div>
+  </div>
+  <div id="jobs" aria-live="polite"></div>
+</section>
+
+<section id="view-library" hidden>
+  <div class="wrap library">
+    <div class="list">
+      <h1>Library</h1>
+      <label class="sr" for="search">Search compounds</label>
+      <input type="search" id="search" placeholder="Search compounds">
+      <ul id="compounds"></ul>
+    </div>
+    <div class="detail" id="detail"></div>
+  </div>
+</section>
+
+<section id="view-calculator" class="wrap" hidden>
+  <h1>Adiabatic gas calculator</h1>
+  <form id="calc" class="calc">
+    <label>Calculate
+      <select id="calc-target"></select></label>
+    <label>From
+      <select id="calc-from"></select></label>
+    <fieldset>
+      <legend>Heat capacity ratio, γ = Cp / Cv</legend>
+      <label class="inline"><input type="radio" name="gas" value="1.6666666667" checked> Monoatomic, 5/3</label>
+      <label class="inline"><input type="radio" name="gas" value="1.4"> Diatomic, 7/5</label>
+      <label class="inline"><input type="radio" name="gas" value="1.3333333333"> Polyatomic, 4/3</label>
+      <label class="inline"><input type="radio" name="gas" value=""> Other</label>
+      <label class="inline"><span class="sr">Your value of γ</span><input type="number" id="gamma" step="any" min="1" disabled></label>
+    </fieldset>
+    <div id="calc-values" class="fields"></div>
+    <button class="primary">Calculate</button>
+    <p class="error" id="calc-error" role="alert" hidden></p>
+    <output id="calc-result"></output>
+  </form>
+</section>
+
+<section id="view-files" class="wrap" hidden>
+  <h1>Files</h1>
+  <p class="hint">Saved on your computer in <span id="folder" class="path"></span></p>
+  <div class="tabs" id="folders" role="group" aria-label="Folder"></div>
+  <div id="file-list"></div>
+</section>
+</main>
+
+<dialog id="dialog"><form method="dialog"><h2 id="dialog-title"></h2><p id="dialog-text"></p>
+<div class="row"><button value="cancel" autofocus>Keep it</button><button value="ok" class="danger" id="dialog-ok"></button></div></form></dialog>
+<dialog id="viewer"><img id="viewer-image" alt=""><form method="dialog" class="row"><button>Close</button><a id="viewer-save">Download image</a></form></dialog>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

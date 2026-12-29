@@ -1,0 +1,8 @@
+beautifulsoup4
+Flask>=3.0
+jcamp
+matplotlib
+numpy
+pandas
+Pillow
+requests
