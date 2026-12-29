@@ -11,7 +11,8 @@ from urllib.parse import quote, urljoin
 
 from bs4 import BeautifulSoup
 
-from databasis import save_spectra_to_db
+from databasis import DB_PATH, save_spectra_to_db
+from Fourier import create_fft, resample_uniform_grid
 
 
 # ============================================================
@@ -47,7 +48,12 @@ CSV_FOLDER = APPLICATION_FOLDER / "csv"
 FFT_FOLDER = APPLICATION_FOLDER / "fft"
 PLOTS_FOLDER = APPLICATION_FOLDER / "plots"
 
-DATABASE_PATH = APPLICATION_FOLDER / "compound_spectra.db"
+# Same database that Fourier.py and Multiple_Compounds.py use.
+DATABASE_PATH = DB_PATH
+
+# Fractional transmittance can slightly exceed 1.0 (baseline noise),
+# so only values clearly above that are treated as percentages.
+PERCENT_THRESHOLD = 2.0
 
 
 # ============================================================
@@ -1217,6 +1223,31 @@ def decode_xydata(
         )
     )
 
+    # DELTAX may be missing, or positive even though the spectrum
+    # runs from high to low wavenumber. FIRSTX/LASTX decide both.
+
+    if delta_x == 0 and n_points > 1:
+
+        delta_x = (
+            last_x - first_x
+        ) / (
+            n_points - 1
+        )
+
+    if last_x < first_x:
+
+        delta_x = -abs(delta_x)
+
+    elif last_x > first_x:
+
+        delta_x = abs(delta_x)
+
+    if delta_x == 0:
+
+        raise ValueError(
+            "DELTAX is missing and could not be calculated."
+        )
+
     x_factor = float(
         header.get(
             "XFACTOR",
@@ -1576,10 +1607,7 @@ def standardize_transmittance(
             f"{y_min:.6f} - {y_max:.6f}"
         )
 
-        if (
-            y_max > 1.0
-            and y_max <= 100.0
-        ):
+        if y_max > PERCENT_THRESHOLD:
 
             print(
                 "Interpreting Y as percent transmittance."
@@ -1726,16 +1754,31 @@ def save_to_database(
 
     try:
 
-        save_spectra_to_db(
+        _, uniform_y = resample_uniform_grid(
+            df
+        )
+
+        fft_df = create_fft(
+            uniform_y
+        )
+
+        record_id = save_spectra_to_db(
             DATABASE_PATH,
             compound_name,
             df,
-            None
+            fft_df
         )
+
+        # save_spectra_to_db reports failure by returning None.
+        if record_id is None:
+
+            raise RuntimeError(
+                "The record was not written."
+            )
 
         print()
         print(
-            "✅ IR spectrum saved to database."
+            "✅ IR + FFT saved to database."
         )
 
         print(

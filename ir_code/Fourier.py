@@ -122,6 +122,11 @@ PLOT_FOLDER = (
 )
 
 
+# Fractional transmittance can slightly exceed 1.0 (baseline noise),
+# so only values clearly above that are treated as percentages.
+PERCENT_THRESHOLD = 2.0
+
+
 # ============================================================
 # CREATE APPLICATION DIRECTORIES
 # ============================================================
@@ -592,6 +597,25 @@ def decode_xydata(
 
             delta_x = 1.0
 
+    # --------------------------------------------------------
+    # Some files run from high to low wavenumber but still give
+    # a positive DELTAX. FIRSTX/LASTX decide the direction.
+    # --------------------------------------------------------
+
+    if (
+        first_x is not None
+        and
+        last_x is not None
+    ):
+
+        if last_x < first_x:
+
+            delta_x = -abs(delta_x)
+
+        elif last_x > first_x:
+
+            delta_x = abs(delta_x)
+
     print()
     print(
         "JCAMP INFORMATION"
@@ -954,7 +978,7 @@ def convert_to_transmittance(
             and
             np.nanmax(
                 finite_values
-            ) > 1.0
+            ) > PERCENT_THRESHOLD
         ):
 
             transmittance /= 100.0
@@ -994,11 +1018,11 @@ def convert_to_transmittance(
             and
             np.nanmax(
                 finite_values
-            ) > 1.0
+            ) > PERCENT_THRESHOLD
         ):
 
             print(
-                "⚠️ Values exceed 1.0."
+                "⚠️ Values are well above 1.0."
             )
 
             print(
@@ -1973,12 +1997,19 @@ def process_jdx_file():
 
         try:
 
-            save_spectra_to_db(
+            record_id = save_spectra_to_db(
                 db_path,
                 compound_name,
                 df,
                 fft_df
             )
+
+            # save_spectra_to_db reports failure by returning None.
+            if record_id is None:
+
+                raise RuntimeError(
+                    "The record was not written."
+                )
 
             print()
             print(
