@@ -39,7 +39,7 @@ The app can only name compounds that are in its library. Start with **Add
 spectra > Common compounds from NIST**, and add known compounds run on your own
 instrument.
 
-In development, 58 independent measurements of 15 compounds (28 from NIST and
+In development, 58 independent measurements of 17 compounds (28 from NIST and
 GRAMS files, 30 from a Bruker Tensor 27) were compared with a library of 221
 compounds, never with themselves. All 58 were ranked first; the older scoring
 managed 52. When the compound was left out of the library, a wrong compound was
