@@ -50,6 +50,15 @@ import pandas as pd
 
 import matplotlib.pyplot as plt
 
+from ir_storage import (
+    CSV_FOLDER,
+    FFT_FOLDER,
+    JDX_FOLDER,
+    create_output_folders,
+    save_fft_image,
+    save_ir_image,
+)
+
 
 # ============================================================
 # TKINTER
@@ -97,24 +106,10 @@ APPLICATION_FOLDER = (
     "IR_Spectra"
 )
 
-SPECTRA_FOLDER = (
-    APPLICATION_FOLDER
-    /
-    "spectra"
-)
+# The csv, FFT, jdx and image folders are defined in ir_storage.py.
+SPECTRA_FOLDER = JDX_FOLDER
 
-CSV_FOLDER = (
-    APPLICATION_FOLDER
-    /
-    "csv"
-)
-
-FFT_FOLDER = (
-    APPLICATION_FOLDER
-    /
-    "fft"
-)
-
+# The combined IR + FFT plot is still saved here.
 PLOT_FOLDER = (
     APPLICATION_FOLDER
     /
@@ -137,15 +132,11 @@ def create_application_folders():
 
         APPLICATION_FOLDER,
 
-        SPECTRA_FOLDER,
-
-        CSV_FOLDER,
-
-        FFT_FOLDER,
-
         PLOT_FOLDER
 
     ]
+
+    create_output_folders()
 
     for folder in folders:
 
@@ -261,6 +252,7 @@ def select_jdx_file():
                 title=(
                     "Select JCAMP-DX IR Spectrum"
                 ),
+                initialdir=str(SPECTRA_FOLDER),
                 filetypes=[
 
                     (
@@ -1969,6 +1961,38 @@ def process_jdx_file():
         )
 
         return None
+
+    # ========================================================
+    # SAVE SEPARATE IR AND FFT IMAGES
+    # ========================================================
+
+    try:
+
+        ir_image_path = save_ir_image(
+            compound_name,
+            safe_compound_name,
+            df
+        )
+
+        fft_image_path = save_fft_image(
+            compound_name,
+            safe_compound_name,
+            fft_df
+        )
+
+        print()
+        print("✅ IR image saved:")
+        print(ir_image_path)
+
+        print()
+        print("✅ FFT image saved:")
+        print(fft_image_path)
+
+    except Exception as error:
+
+        print()
+        print("⚠️ Could not save the images:")
+        print(error)
 
     # ========================================================
     # DATABASE

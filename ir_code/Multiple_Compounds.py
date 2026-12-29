@@ -15,6 +15,9 @@ import tkinter as tk
 from tkinter import Tk, filedialog, messagebox
 from PIL import Image, ImageTk
 
+import ir_storage
+import ir_tools
+
 
 from pathlib import Path
 
@@ -135,9 +138,11 @@ def select_ir_csv_file():
 
     path = filedialog.askopenfilename(
         parent=root,
-        title="Select UNKNOWN IR CSV file",
+        title="Select UNKNOWN IR file (.csv or .jdx)",
+        initialdir=str(ir_storage.CSV_FOLDER),
         filetypes=[
-            ("IR CSV files", "*.csv"),
+            ("IR files", "*.csv *.jdx *.dx"),
+            ("JCAMP files", "*.jdx *.dx"),
             ("CSV files", "*.csv"),
             ("All files", "*.*"),
         ],
@@ -158,6 +163,7 @@ def select_fft_csv_file():
     path = filedialog.askopenfilename(
         parent=root,
         title="Select UNKNOWN FFT CSV file",
+        initialdir=str(ir_storage.FFT_FOLDER),
         filetypes=[
             ("FFT CSV files", "*.csv"),
             ("CSV files", "*.csv"),
@@ -3107,7 +3113,7 @@ def identify_mixture_compounds():
     )
 
     print(
-        "Unknown: existing IR CSV + existing FFT CSV"
+        "Unknown: one IR file (.csv or .jdx)"
     )
 
     print(
@@ -3115,11 +3121,8 @@ def identify_mixture_compounds():
     )
 
     print(
-        "JCAMP-DX files are NOT required."
-    )
-
-    print(
-        "Unknown IR and FFT CSV files are selected separately."
+        "The FFT is calculated for you and every database "
+        "compound is compared."
     )
 
     print(
@@ -3131,6 +3134,17 @@ def identify_mixture_compounds():
     )
 
     # ========================================================
+    # AUTOMATIC OR ADVANCED
+    # ========================================================
+
+    print()
+
+    advanced = input(
+        "Press Enter to compare with the whole database, "
+        "or type A for advanced options: "
+    ).strip().lower().startswith("a")
+
+    # ========================================================
     # SELECT UNKNOWN IR CSV
     # ========================================================
 
@@ -3140,7 +3154,7 @@ def identify_mixture_compounds():
     )
 
     print(
-        "SELECT UNKNOWN IR CSV"
+        "SELECT UNKNOWN IR FILE"
     )
 
     print(
@@ -3154,49 +3168,33 @@ def identify_mixture_compounds():
     if mixture_ir_file is None:
 
         print(
-            "❌ No unknown IR CSV selected."
+            "❌ No unknown IR file selected."
         )
 
         return None
 
     print(
-        f"Selected unknown IR CSV: "
+        f"Selected unknown IR file: "
         f"{mixture_ir_file}"
     )
 
     # ========================================================
-    # SELECT UNKNOWN FFT CSV
+    # SELECT UNKNOWN FFT CSV (ADVANCED ONLY)
     # ========================================================
 
-    print()
-    print(
-        "=" * 90
-    )
+    mixture_fft_file = None
 
-    print(
-        "SELECT UNKNOWN FFT CSV"
-    )
+    if advanced:
 
-    print(
-        "=" * 90
-    )
-
-    mixture_fft_file = (
-        select_fft_csv_file()
-    )
-
-    if mixture_fft_file is None:
-
+        print()
         print(
-            "❌ No unknown FFT CSV selected."
+            "Select an FFT CSV, or cancel to calculate it "
+            "from the IR file."
         )
 
-        return None
-
-    print(
-        f"Selected unknown FFT CSV: "
-        f"{mixture_fft_file}"
-    )
+        mixture_fft_file = (
+            select_fft_csv_file()
+        )
 
     # ========================================================
     # LOAD UNKNOWN IR
@@ -3204,19 +3202,37 @@ def identify_mixture_compounds():
 
     try:
 
-        ir_x, ir_y, ir_type = (
-            load_csv_file(
-                mixture_ir_file,
-                "IR"
+        if (
+            mixture_ir_file.suffix.lower()
+            in ir_tools.JCAMP_SUFFIXES
+        ):
+
+            jcamp_df = ir_tools.read_jcamp(
+                mixture_ir_file
             )
-        )
+
+            ir_x, ir_y = clean_numeric_arrays(
+                jcamp_df[ir_storage.IR_X],
+                jcamp_df[ir_storage.IR_Y]
+            )
+
+            ir_type = "transmittance"
+
+        else:
+
+            ir_x, ir_y, ir_type = (
+                load_csv_file(
+                    mixture_ir_file,
+                    "IR"
+                )
+            )
 
     except Exception as error:
 
         print()
         print(
             "❌ Could not load unknown "
-            f"IR CSV: {error}"
+            f"IR file: {error}"
         )
 
         return None
@@ -3227,12 +3243,39 @@ def identify_mixture_compounds():
 
     try:
 
-        fft_x, fft_y, fft_type = (
-            load_csv_file(
-                mixture_fft_file,
-                "FFT"
+        if mixture_fft_file is not None:
+
+            fft_x, fft_y, fft_type = (
+                load_csv_file(
+                    mixture_fft_file,
+                    "FFT"
+                )
             )
-        )
+
+        else:
+
+            # Same calculation as the FFTs stored in the database.
+            fft_df = ir_tools.fft_from_spectrum(
+                pd.DataFrame({
+                    ir_storage.IR_X:
+                        ir_x,
+                    ir_storage.IR_Y:
+                        absorbance_to_transmittance(
+                            convert_to_absorbance(
+                                ir_y,
+                                ir_type
+                            )
+                        ),
+                })
+            )
+
+            fft_x = fft_df[
+                "Frequency Index"
+            ].to_numpy(dtype=float)
+
+            fft_y = fft_df[
+                "FFT Magnitude"
+            ].to_numpy(dtype=float)
 
     except Exception as error:
 
@@ -3266,7 +3309,8 @@ def identify_mixture_compounds():
     )
 
     print(
-        f"FFT file: {mixture_fft_file}"
+        f"FFT file: "
+        f"{mixture_fft_file or 'calculated from the IR file'}"
     )
 
     print()
@@ -3410,11 +3454,17 @@ def identify_mixture_compounds():
     # SELECT DATABASE COMPOUNDS
     # ========================================================
 
-    selected_records = (
-        select_database_compounds(
-            records
+    if advanced:
+
+        selected_records = (
+            select_database_compounds(
+                records
+            )
         )
-    )
+
+    else:
+
+        selected_records = records
 
     if not selected_records:
 
@@ -3428,17 +3478,21 @@ def identify_mixture_compounds():
     # MAXIMUM COMPONENTS
     # ========================================================
 
-    maximum_compounds = ask_integer(
-        (
-            "Maximum number of compounds "
-            f"(1-10) "
-            f"[default "
-            f"{DEFAULT_MAX_COMPOUNDS}]: "
-        ),
-        1,
-        10,
-        DEFAULT_MAX_COMPOUNDS
-    )
+    maximum_compounds = DEFAULT_MAX_COMPOUNDS
+
+    if advanced:
+
+        maximum_compounds = ask_integer(
+            (
+                "Maximum number of compounds "
+                f"(1-10) "
+                f"[default "
+                f"{DEFAULT_MAX_COMPOUNDS}]: "
+            ),
+            1,
+            10,
+            DEFAULT_MAX_COMPOUNDS
+        )
 
     maximum_compounds = min(
         maximum_compounds,
@@ -3449,17 +3503,21 @@ def identify_mixture_compounds():
     # MINIMUM SIMILARITY
     # ========================================================
 
-    minimum_similarity = ask_float(
-        (
-            "Minimum combined similarity "
-            f"(0-100) "
-            f"[default "
-            f"{DEFAULT_MINIMUM_SIMILARITY:.0f}]: "
-        ),
-        0.0,
-        100.0,
-        DEFAULT_MINIMUM_SIMILARITY
-    )
+    minimum_similarity = DEFAULT_MINIMUM_SIMILARITY
+
+    if advanced:
+
+        minimum_similarity = ask_float(
+            (
+                "Minimum combined similarity "
+                f"(0-100) "
+                f"[default "
+                f"{DEFAULT_MINIMUM_SIMILARITY:.0f}]: "
+            ),
+            0.0,
+            100.0,
+            DEFAULT_MINIMUM_SIMILARITY
+        )
 
     # ========================================================
     # INITIAL DATABASE SEARCH
@@ -3490,6 +3548,17 @@ def identify_mixture_compounds():
     print_candidate_table(
         initial_candidates,
         "TOP INITIAL DATABASE MATCHES"
+    )
+
+    # ========================================================
+    # MOST SIMILAR COMPOUND
+    # ========================================================
+
+    ir_tools.report_best_match(
+        sample_name,
+        ir_x,
+        unknown_absorbance,
+        initial_candidates
     )
 
     # ========================================================
@@ -3574,7 +3643,7 @@ def identify_mixture_compounds():
 
             print(
                 "FFT source: "
-                "uploaded unknown FFT CSV"
+                "unknown spectrum"
             )
 
         else:
@@ -4070,7 +4139,7 @@ def identify_mixture_compounds():
     )
 
     results_path = (
-        mixture_ir_file.parent
+        ir_storage.RESULTS_FOLDER
         /
         f"{sample_name}_mixture_results.csv"
     )
@@ -4155,36 +4224,6 @@ def identify_mixture_compounds():
         "Quantitative mixture composition "
         "requires calibrated reference mixtures."
     )
-
-    print(
-        "Unknown input:"
-    )
-
-    print(
-        "  ✓ IR CSV"
-    )
-
-    print(
-        "  ✓ FFT CSV"
-    )
-
-    print(
-        "Database input:"
-    )
-
-    print(
-        "  ✓ Database IR CSV"
-    )
-
-    print(
-        "  ✓ Database FFT CSV"
-    )
-
-    print(
-        "JCAMP-DX files are NOT used "
-        "by the identification program."
-    )
-
     print(
         "=" * 90
     )

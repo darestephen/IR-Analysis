@@ -18,6 +18,9 @@ import Fourier
 import Get_jdx
 import Chem_Cal
 import Multiple_Compounds
+import databasis
+import ir_storage
+import ir_tools
 
 def MainMenu():
     while True:
@@ -29,6 +32,9 @@ def MainMenu():
                 "3: Chemistry calculations\n"
                 #"4: Identify an Unknown Compound\n"
                 "4: Identify Multiple Compounds\n"
+                "5: Import a folder of .jdx files\n"
+                "6: Show the compounds in the database\n"
+                "7: Show where my files are saved\n"
                 "0: Exit\n"
                 "Enter your choice: "
             ))
@@ -46,6 +52,15 @@ def MainMenu():
 
             elif select == 4:
                 Multiple_Compounds.Multiple() 
+            elif select == 5:
+                ir_tools.import_jdx_folder()
+
+            elif select == 6:
+                databasis.show_database()
+
+            elif select == 7:
+                ir_storage.show_output_folders()
+
             elif select == 0:
                 print("Logging out... 👋")
                 break
