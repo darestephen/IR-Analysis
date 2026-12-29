@@ -20,25 +20,45 @@ The original menu program still works: `python main.py`.
 
 | Page | Purpose |
 |---|---|
-| Identify | Compare a `.csv` or `.jdx` spectrum with the whole library and look for mixtures |
-| Add spectra | Download spectra from NIST or import `.jdx` files |
-| Library | View, compare and remove stored spectra and their Fourier transforms |
+| Identify | Name the compound, or the compounds in a mixture, and list functional groups |
+| Add spectra | Download common compounds from NIST or add your own files |
+| Library | View, compare and remove reference spectra, and check accuracy |
 | Calculator | Adiabatic gas calculations |
 | Files | Open and download everything the app has saved |
+
+## Files it can read
+
+Thermo/Nicolet `.spa`, Bruker OPUS (`.0`, `.1`, ...), PerkinElmer `.sp` and
+`.asp`, GRAMS `.spc`, JCAMP-DX (plain and compressed), `.csv`, `.txt`, `.dpt`
+and other text files, and `.xlsx`. For anything else, export CSV or JCAMP-DX
+from the instrument software. Raw scans, Raman and NMR files are refused.
+
+## What to expect
+
+The app can only name compounds that are in its library. Start with **Add
+spectra > Common compounds from NIST**, and add known compounds run on your own
+instrument.
+
+In development, 58 independent measurements of 15 compounds (28 from NIST and
+GRAMS files, 30 from a Bruker Tensor 27) were compared with a library of 221
+compounds, never with themselves. All 58 were ranked first; the older scoring
+managed 52. When the compound was left out of the library, a wrong compound was
+reported as a strong match in 6 of 236 cases, each time a close relative. Most
+of these tests were gases, so check liquids and solids on your own samples:
+**Library > Check accuracy** repeats the test with your library.
+
+Similarity is a score, not a probability. Confirm important results with a
+reference sample or another method such as NMR or GC-MS.
 
 Files are saved in `Downloads/IR_Analysis`. Spectra are stored in
 `~/IR_Spectra/compound_spectra.db`.
 
-## Reading the results
-
-Similarity is a score, not a probability. Similar compounds, such as butanol
-and pentane, can score above 80%, and a compound that is not in the library
-cannot be identified.
-
 ## Code
 
-- `ir_code/webapp/` – browser app: `server.py` (web server), `service.py`
-  (calls the analysis code), `static/` (interface)
-- `ir_code/Multiple_Compounds.py` – scoring and mixture search
-- `ir_code/Fourier.py`, `ir_code/Get_jdx.py` – decoding, FFT and NIST downloads
-- `ir_code/databasis.py` – database
+- `ir_code/spectrum_reader.py` – reads instrument files
+- `ir_code/matcher.py` – matching, air removal and mixtures
+- `ir_code/functional_groups.py` – functional groups
+- `ir_code/nist_library.py` – NIST downloads
+- `ir_code/webapp/` – browser app: `server.py`, `service.py`, `static/`
+- `ir_code/main.py` – the original menu program, with its original scoring in
+  `Multiple_Compounds.py`

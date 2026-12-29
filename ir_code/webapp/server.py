@@ -10,15 +10,14 @@ from pathlib import Path
 from flask import Flask, abort, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 
+import spectrum_reader
+
 from . import calculator, service
 
 STATIC = Path(__file__).resolve().parent / "static"
 
 # penguin.linux.test is how a Chromebook can address its Linux container.
 ALLOWED_HOSTS = {"localhost", "127.0.0.1", "penguin.linux.test"}
-
-SPECTRUM_TYPES = {".csv", ".jdx", ".dx", ".jcamp"}
-JCAMP_TYPES = SPECTRUM_TYPES - {".csv"}
 
 app = Flask(__name__, static_folder=str(STATIC), static_url_path="/static")
 app.config["MAX_CONTENT_LENGTH"] = 32 * 1024 * 1024
@@ -79,22 +78,36 @@ def show_error(error):
     ), 500
 
 
-def save_upload(upload, folder, allowed, label):
+def save_upload(folder):
+
+    upload = request.files.get("file")
+
+    if upload is None or not upload.filename:
+        raise ValueError("Choose a spectrum file.")
 
     # Browsers may send a path; only its last part matters.
-    name = Path((upload.filename or "").replace("\\", "/")).name
-    suffix = Path(name).suffix.lower()
+    name = Path(upload.filename.replace("\\", "/")).name
 
-    if suffix not in allowed:
+    if not spectrum_reader.is_supported(name):
         raise ValueError(
-            f"{name or 'That file'} is not a supported type. "
-            f"Use {label}."
+            f"{name} is not a supported type. Export the spectrum as CSV "
+            "or JCAMP-DX from the instrument software."
         )
 
-    path = Path(folder) / f"upload{len(list(Path(folder).iterdir()))}{suffix}"
+    path = Path(folder) / f"upload{Path(name).suffix.lower()}"
     upload.save(path)
 
     return path, name
+
+
+def chosen_signal():
+
+    signal = request.form.get("signal") or None
+
+    if signal and signal not in spectrum_reader.SIGNALS:
+        raise ValueError("Choose absorbance or transmittance.")
+
+    return signal
 
 
 # ============================================================
@@ -138,44 +151,52 @@ def post_download():
     return jsonify(service.download(name))
 
 
+@app.post("/api/compounds/<int:record_id>/phase")
+def post_phase(record_id):
+    service.set_phase(record_id, (request.get_json() or {}).get("phase"))
+    return jsonify(ok=True)
+
+
 @app.post("/api/import")
 def post_import():
 
-    upload = request.files.get("file")
-
-    if upload is None:
-        raise ValueError("Choose a .jdx file.")
-
     with tempfile.TemporaryDirectory() as folder:
-        path, filename = save_upload(
-            upload, folder, JCAMP_TYPES, "a .jdx or .dx file"
-        )
-        name = request.form.get("name", "").strip() or Path(filename).stem
+        path, filename = save_upload(folder)
 
-        return jsonify(service.import_file(path, name))
+        return jsonify(service.add_spectrum(
+            path,
+            request.form.get("name", "").strip() or Path(filename).stem,
+            request.form.get("phase", ""),
+            chosen_signal(),
+        ))
+
+
+@app.get("/api/starter")
+def get_starter():
+    return jsonify(service.starter.state())
+
+
+@app.post("/api/starter")
+def post_starter():
+
+    if (request.get_json() or {}).get("action") == "stop":
+        service.starter.stop.set()
+    else:
+        service.starter.begin()
+
+    return jsonify(service.starter.state())
+
+
+@app.get("/api/accuracy")
+def get_accuracy():
+    return jsonify(service.check_accuracy())
 
 
 @app.post("/api/identify")
 def post_identify():
 
-    upload = request.files.get("file")
-
-    if upload is None:
-        raise ValueError("Choose a .csv or .jdx file.")
-
     with tempfile.TemporaryDirectory() as folder:
-        path, filename = save_upload(
-            upload, folder, SPECTRUM_TYPES, "a .csv or .jdx file"
-        )
-
-        fft_upload = request.files.get("fft")
-        fft_path = None
-
-        if fft_upload is not None and fft_upload.filename:
-            fft_path, _ = save_upload(
-                fft_upload, folder, {".csv"}, "an FFT .csv file"
-            )
-
+        path, filename = save_upload(folder)
         ids = {
             int(value) for value in request.form.get("ids", "").split(",")
             if value.strip()
@@ -184,12 +205,11 @@ def post_identify():
         return jsonify(service.identify(
             path,
             filename,
-            fft_path=fft_path,
             ids=ids,
-            maximum=int(request.form["maximum"])
-            if request.form.get("maximum") else None,
-            minimum=float(request.form["minimum"])
-            if request.form.get("minimum") else None,
+            maximum=int(request.form.get("maximum") or 5),
+            phase=request.form.get("phase", ""),
+            signal=chosen_signal(),
+            atr=request.form.get("atr") == "1",
         ))
 
 

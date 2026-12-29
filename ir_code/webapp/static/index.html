@@ -33,21 +33,28 @@
       <h2>Drop an IR spectrum here</h2>
       <p id="drop-note"></p>
       <button class="primary" id="choose">Choose a file</button>
-      <input type="file" id="identify-file" accept=".csv,.jdx,.dx,.jcamp" hidden>
+      <input type="file" id="identify-file" hidden>
+      <p class="hint" id="drop-types">Thermo SPA, Bruker OPUS, PerkinElmer SP, GRAMS SPC, JCAMP-DX, CSV, text or Excel</p>
     </div>
     <div class="busy" id="identify-busy" role="status" hidden>Comparing with your library</div>
   </div>
   <div class="wrap">
     <p class="error" id="identify-error" role="alert" hidden></p>
+    <fieldset class="sample" id="sample">
+      <legend>My sample is</legend>
+      <label class="inline"><input type="radio" name="phase" value="" checked> Not sure</label>
+      <label class="inline"><input type="radio" name="phase" value="gas"> A gas</label>
+      <label class="inline"><input type="radio" name="phase" value="liquid"> A liquid or solution</label>
+      <label class="inline"><input type="radio" name="phase" value="solid"> A solid</label>
+    </fieldset>
     <details id="options">
       <summary>Options</summary>
       <div class="fields">
+        <label>The file's signal is
+          <select id="opt-signal"><option value="">Worked out from the file</option><option value="absorbance">Absorbance</option><option value="percent">Transmittance, 0 to 100%</option><option value="transmittance">Transmittance, 0 to 1</option></select></label>
         <label>Most compounds to look for in a mixture
-          <input type="number" id="opt-max" min="1" max="10" step="1"></label>
-        <label>Lowest similarity to accept (%)
-          <input type="number" id="opt-min" min="0" max="100" step="1"></label>
-        <label>FFT file, if you have your own
-          <input type="file" id="opt-fft" accept=".csv"></label>
+          <input type="number" id="opt-max" min="1" max="10" step="1" value="5"></label>
+        <label class="inline"><input type="checkbox" id="opt-atr"> Measured with an ATR accessory</label>
       </div>
       <fieldset>
         <legend>Compare with</legend>
@@ -55,7 +62,7 @@
         <label class="inline"><input type="radio" name="scope" value="some"> Only the compounds I tick</label>
         <div id="opt-compounds" class="ticks" hidden></div>
       </fieldset>
-      <p class="hint">Options apply the next time you identify a spectrum.</p>
+      <div class="row"><button type="button" id="again" hidden>Identify again with these options</button></div>
     </details>
     <div id="results" hidden></div>
   </div>
@@ -63,29 +70,36 @@
 
 <section id="view-add" class="wrap" hidden>
   <h1>Add spectra</h1>
+  <section class="starter" aria-labelledby="starter-title">
+    <h2 id="starter-title">Common compounds from NIST</h2>
+    <p id="starter-text"></p>
+    <progress id="starter-bar" max="1" value="0" aria-labelledby="starter-title" hidden></progress>
+    <div class="row"><button class="primary" id="starter-button"></button><span class="hint" id="starter-note" aria-live="polite"></span></div>
+  </section>
   <div class="split">
     <form id="download-form">
-      <h2>Download from NIST</h2>
+      <h2>Find a compound on NIST</h2>
       <label for="names">Compound names, separated by commas</label>
       <input type="text" id="names" autocomplete="off" placeholder="ethyl butanoate, toluene" required>
       <button class="primary">Download</button>
-      <p class="hint">Each spectrum is saved to your library and your files.</p>
+      <p class="hint">Adds the gas, liquid and solid spectra that NIST has. CAS numbers work too.</p>
     </form>
     <div>
-      <h2>Import .jdx files</h2>
+      <h2>Add your own spectra</h2>
       <div class="dropbox" id="import-drop">
-        <p>Drop one or more .jdx files here</p>
+        <p>Drop spectrum files here, from any supported instrument</p>
         <div class="row">
           <button id="import-choose">Choose files</button>
           <button id="import-folder">Choose a folder</button>
         </div>
-        <input type="file" id="import-files" accept=".jdx,.dx,.jcamp" multiple hidden>
+        <input type="file" id="import-files" multiple hidden>
         <input type="file" id="import-dir" webkitdirectory hidden>
       </div>
-      <p class="hint">The file name becomes the compound name. A single file lets you type your own.</p>
+      <p class="hint">Known compounds run on your own instrument give the best matches. The file name becomes the compound name; a single file lets you type your own.</p>
       <form id="name-form" class="row" hidden>
         <label>Compound name <input type="text" id="import-name" required></label>
-        <button class="primary">Import</button>
+        <label>Sample <select id="import-phase"><option value="">Not sure</option><option value="gas">Gas</option><option value="liquid">Liquid or solution</option><option value="solid">Solid</option></select></label>
+        <button class="primary">Add</button>
         <button type="button" id="name-cancel">Cancel</button>
       </form>
     </div>
@@ -100,6 +114,7 @@
       <label class="sr" for="search">Search compounds</label>
       <input type="search" id="search" placeholder="Search compounds">
       <ul id="compounds"></ul>
+      <button type="button" id="accuracy-button">Check accuracy</button>
     </div>
     <div class="detail" id="detail"></div>
   </div>

@@ -8,7 +8,7 @@ if [ ! -x venv/bin/python ]; then
     python3 -m venv venv
 fi
 
-if ! venv/bin/python -c "import flask, bs4, jcamp, matplotlib, numpy, pandas, PIL.ImageTk, requests" 2>/dev/null; then
+if ! venv/bin/python -c "import flask, bs4, brukeropus, jcamp, matplotlib, numpy, openpyxl, pandas, PIL.ImageTk, requests, scipy" 2>/dev/null; then
     echo "Installing packages..."
     venv/bin/python -m pip install -q -r requirements.txt
 fi

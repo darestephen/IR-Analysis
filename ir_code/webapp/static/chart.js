@@ -148,7 +148,7 @@ export class Chart {
         svg.append(s("text", {x: left + 2, y: 16 + row * 18}, band.name));
       }
     }
-    const every = Math.max(3, Math.floor((width - 60) / 60));
+    const every = Math.max(3, Math.floor((width - 60) / (width < 600 ? 60 : 90)));
     const xt = ticks(x0, x1, every), step = xt[1] - xt[0];
     for (let v = xt[0] - step; v <= x1; v += step / 5) if (v >= x0) svg.append(s("line", {class: "grid", x1: px(v), x2: px(v), y1: top, y2: bottom}));
     for (const v of xt) {

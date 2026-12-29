@@ -1,8 +1,11 @@
 beautifulsoup4
+brukeropus
 Flask>=3.0
 jcamp
 matplotlib
 numpy
+openpyxl
 pandas
 Pillow
 requests
+scipy

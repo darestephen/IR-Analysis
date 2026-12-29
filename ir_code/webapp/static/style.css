@@ -168,3 +168,17 @@ dialog p{margin:.7rem 0 1.3rem}
   .part .structure{max-width:11rem;width:100%}
 }
 @media (prefers-reduced-motion:reduce){.busy::after{animation:none}}
+
+.sample{margin-bottom:1.25rem}
+.starter{display:grid;gap:.75rem;padding-bottom:2.25rem;margin-bottom:2.25rem;border-bottom:1px solid var(--line)}
+progress{width:min(100%,40rem);height:.6rem;accent-color:var(--button)}
+.found{display:grid;gap:.35rem;margin:0;padding:0;list-style:none}
+.facts{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;color:var(--soft);font-size:.925rem}
+.groups th:nth-child(n),.groups td:nth-child(n){text-align:left}
+.groups table{max-width:52rem}
+#accuracy-button{margin-top:1rem}
+.phase{color:var(--soft);font-weight:400;font-size:.9rem}
+#compounds button[aria-current] .phase{color:inherit}
+#compounds button .phase{float:right;margin-left:.6rem}
+.big{font-size:clamp(1.9rem,4.6vw,3rem);font-weight:700;font-stretch:80%;line-height:1.1}
+#name-form{align-items:end}
